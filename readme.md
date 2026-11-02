@@ -144,9 +144,6 @@ make impl-fpga FPGA_ILA=1
 | 观察对象 | 信号与含义 |
 | --- | --- |
 | `SLOT_0_AXI` | 直接连接 DUT 的 `s_axi`，即 frontxbar 外部入口。使用 AXI4 interface monitor，包含 AW/AR 地址、ID、len、burst 等属性，以及 W/R 数据和全部五通道握手，可在 Hardware Manager 中按 AXI 总线查看。 |
-| `ila_coreN_retire_S` | `valid && iretire`，N 为核心编号，S 为 0/1 退休槽。 |
-| `ila_coreN_valid_S`、`ila_coreN_iretire_S` | RTS trace 的原始 valid、iretire。 |
-| `ila_coreN_retire_pc_S`、`ila_coreN_instr_S` | 原始 39 位 `iaddr` 和 48 位 `instr`。仅在对应 retire 有效时解释为退休指令。 |
 | `ila_memoryN_*` | 每个对外内存 AXI 口的 AW/AR 全部非零宽度属性；R/W/B 握手、R/B ID、last 和 response。不采 WDATA、RDATA、WSTRB。AXI4 的 W 通道没有独立 ID，通过 AW/B 的 ID 及突发顺序关联。 |
 | `ila_memoryN_*_fire` | 对应通道的 `valid && ready`。 |
 | `ila_global_cycles` | 64 位全局周期计数器，wrapper 复位时清零，其后每个时钟周期加一，空闲周期也计数。与所有观察信号在同一个 ILA 中采样，可用于计算时间差和吞吐率。 |

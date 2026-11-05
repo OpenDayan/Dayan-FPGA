@@ -60,3 +60,4 @@ add_files -fileset constrs_1 -norecurse {*}$xdc_files
 
 set_property top $top_module [current_fileset]
 set_property target_language Verilog [current_project]
+set_property STEPS.SYNTH_DESIGN.ARGS.GATED_CLOCK_CONVERSION on [get_runs synth_1]

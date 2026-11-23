@@ -55,7 +55,7 @@ set_property -dict [list CONFIG.PROTOCOL AXI4 CONFIG.ADDR_WIDTH 24 CONFIG.DATA_W
 connect_bd_intf_net $front [get_bd_intf_pins dut/s_axi]
 
 source [file join $script_dir add_ila.tcl]
-npu_add_cluster_ila dut $schema_file 4096 $resetn_port
+npu_add_cluster_ila dut $schema_file 4096 $resetn_port [get_bd_pins dut/clock]
 assign_bd_address
 validate_bd_design -force
 save_bd_design

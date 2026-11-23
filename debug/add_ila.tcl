@@ -1,5 +1,5 @@
 # System ILA owns its generated timing constraints; no extra CDC exceptions.
-proc npu_add_cluster_ila {dut schema_file depth resetn} {
+proc npu_add_cluster_ila {dut schema_file depth resetn uncore_clk} {
     if {![file isfile $schema_file]} {
         error "Missing ILA schema: $schema_file. Regenerate ClusterWrapper RTL."
     }
@@ -25,7 +25,7 @@ proc npu_add_cluster_ila {dut schema_file depth resetn} {
         }
     }
 
-    connect_bd_net [get_bd_pins $dut/clock] [get_bd_pins $ila/clk]
+    connect_bd_net $uncore_clk [get_bd_pins $ila/clk]
     connect_bd_net $resetn [get_bd_pins $ila/resetn]
     connect_bd_intf_net [get_bd_intf_pins $dut/s_axi] [get_bd_intf_pins $ila/SLOT_0_AXI]
 

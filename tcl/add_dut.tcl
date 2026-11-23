@@ -20,7 +20,14 @@ foreach m_name ${dut_axi_m_names} {
     connect_bd_intf_net [get_bd_intf_pins ${dut_mod_name}_0/${m_name}] [get_bd_intf_pins smartconnect_0/S${s_idx}_AXI]
     incr dut_axi_s_start
 }
-connect_bd_net [get_bd_pins ${dut_mod_name}_0/clock] [get_bd_pins clk_wiz_0/clk_out1]
+set cluster_clk_pin [get_bd_pins clk_wiz_0/clk_out1]
+if {$dut_mod_name eq "ClusterWrapper"} {
+    set uncore_clk_pin [get_bd_pins ${dut_mod_name}_0/clock_uncore]
+    connect_bd_net $cluster_clk_pin [get_bd_pins ${dut_mod_name}_0/clock_core]
+} else {
+    set uncore_clk_pin [get_bd_pins ${dut_mod_name}_0/clock]
+}
+connect_bd_net $cluster_clk_pin $uncore_clk_pin
 connect_bd_net [get_bd_pins ${dut_mod_name}_0/reset] [get_bd_pins proc_sys_reset_0/bus_struct_reset]
 if {[info exists dut_int_name]} {
     connect_bd_net [get_bd_pins ${dut_mod_name}_0/$dut_int_name] [get_bd_pins ${pcie_dma_hier}/usr_irq_req]
@@ -30,7 +37,7 @@ if {$fpga_ila} {
     source ${root_dir}/debug/add_ila.tcl
     npu_add_cluster_ila ${dut_mod_name}_0 \
         ${root_dir}/src/rtl/debug/ila_probes.tcl $fpga_ila_depth \
-        [get_bd_pins proc_sys_reset_0/peripheral_aresetn]
+        [get_bd_pins proc_sys_reset_0/peripheral_aresetn] $uncore_clk_pin
 }
 
 regenerate_bd_layout

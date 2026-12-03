@@ -61,3 +61,19 @@ add_files -fileset constrs_1 -norecurse {*}$xdc_files
 set_property top $top_module [current_fileset]
 set_property target_language Verilog [current_project]
 set_property STEPS.SYNTH_DESIGN.ARGS.GATED_CLOCK_CONVERSION on [get_runs synth_1]
+
+if {[llength $mat_fast_pin]} {
+    # The block design synthesizes the cluster out of context.
+    set cluster_run_name soc_${dut_mod_name}_0_0_synth_1
+    set cluster_run [get_runs -quiet $cluster_run_name]
+    if {![llength $cluster_run]} {
+        create_ip_run [get_files $soc_bd_file]
+        set cluster_run [get_runs $cluster_run_name]
+    }
+    set_property STEPS.SYNTH_DESIGN.ARGS.GATED_CLOCK_CONVERSION on $cluster_run
+
+    set mat_clock_xdc [file normalize "${tcl_dir}/constraints/mat4x_clocks.xdc"]
+    add_files -fileset constrs_1 -norecurse $mat_clock_xdc
+    set_property USED_IN_SYNTHESIS false [get_files $mat_clock_xdc]
+    set_property PROCESSING_ORDER LATE [get_files $mat_clock_xdc]
+}

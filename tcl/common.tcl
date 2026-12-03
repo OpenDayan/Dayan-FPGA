@@ -47,6 +47,23 @@ set soc_bd_wrapper_file "${project_dir}/${project_name}.srcs/sources_1/bd/soc/hd
 
 set clk_wiz_path "/clk_wiz_0"
 
+proc configure_cluster_clocks {wizard main_mhz fold_mat} {
+    set properties [list CONFIG.CLKOUT1_REQUESTED_OUT_FREQ $main_mhz]
+    if {$fold_mat} {
+        lappend properties CONFIG.CLKOUT2_USED true \
+            CONFIG.CLKOUT2_REQUESTED_OUT_FREQ [expr {4 * $main_mhz}]
+    }
+    set_property -dict $properties $wizard
+    if {$fold_mat} {
+        set slow_div [get_property CONFIG.MMCM_CLKOUT0_DIVIDE_F $wizard]
+        set fast_div [get_property CONFIG.MMCM_CLKOUT1_DIVIDE $wizard]
+        if {[get_property CONFIG.PRIMITIVE $wizard] ne "MMCM" ||
+            double($slow_div) != 4 * double($fast_div)} {
+            error "MAT row folding requires an exact 4:1 clock ratio from one MMCM"
+        }
+    }
+}
+
 source $tcl_dir/config.tcl
 set dut_axi_m_num [llength $dut_axi_m_names]
 

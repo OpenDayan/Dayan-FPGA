@@ -28,6 +28,16 @@ if {$dut_mod_name eq "ClusterWrapper"} {
     set uncore_clk_pin [get_bd_pins ${dut_mod_name}_0/clock]
 }
 connect_bd_net $cluster_clk_pin $uncore_clk_pin
+set mat_fast_pin [get_bd_pins -quiet ${dut_mod_name}_0/clock_mat_fast]
+if {[llength $mat_fast_pin]} {
+    set wizard [get_bd_cells $clk_wiz_path]
+    set main_mhz [get_property CONFIG.CLKOUT1_REQUESTED_OUT_FREQ $wizard]
+    if {[info exists ::env(FPGA_FREQ)]} {
+        set main_mhz $::env(FPGA_FREQ)
+    }
+    configure_cluster_clocks $wizard $main_mhz true
+    connect_bd_net [get_bd_pins clk_wiz_0/clk_out2] $mat_fast_pin
+}
 connect_bd_net [get_bd_pins ${dut_mod_name}_0/reset] [get_bd_pins proc_sys_reset_0/bus_struct_reset]
 if {[info exists dut_int_name]} {
     connect_bd_net [get_bd_pins ${dut_mod_name}_0/$dut_int_name] [get_bd_pins ${pcie_dma_hier}/usr_irq_req]

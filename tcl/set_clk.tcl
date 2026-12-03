@@ -13,7 +13,8 @@ if {$argc != 1} {
 
     set clk_freq_mhz [lindex $argv 0]
 
-    set_property CONFIG.CLKOUT1_REQUESTED_OUT_FREQ ${clk_freq_mhz} [get_bd_cells $clk_wiz_path]
+    set fold_mat [llength [get_bd_pins -quiet ${dut_mod_name}_0/clock_mat_fast]]
+    configure_cluster_clocks [get_bd_cells $clk_wiz_path] $clk_freq_mhz $fold_mat
 
     validate_bd_design -force
     save_bd_design [current_bd_design]

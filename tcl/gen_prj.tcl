@@ -40,13 +40,10 @@ update_compile_order -fileset sources_1
 source ${soc_bd_tcl}
 source ${tcl_dir}/add_dut.tcl
 
-# wrapper 
+# Generate output products from the validated BD before adding its wrapper.
+generate_target all [get_files $soc_bd_file]
 make_wrapper -files [get_files $soc_bd_file] -top
 add_files -norecurse $soc_bd_wrapper_file
-open_bd_design $soc_bd_file
-validate_bd_design -force
-close_bd_design [current_bd_design]
-generate_target all [get_files $soc_bd_file]
 update_compile_order -fileset sources_1
 
 # XDC

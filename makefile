@@ -44,7 +44,7 @@ $(CONFIG_TCL):
 	$(MAKE) config
 
 gen-prj: | $(CONFIG_TCL)
-	cd $(TCL_DIR) && ./gen_prj.tcl && ./set_clk.tcl $(FPGA_FREQ)
+	cd $(TCL_DIR) && ./gen_prj.tcl
 
 $(PROJECT_DIR):
 	$(MAKE) gen-prj

@@ -20,5 +20,7 @@ if {$argc != 1} {
     save_bd_design [current_bd_design]
     safe_close_bd_design
 
+    generate_target -force synthesis [get_files $soc_bd_file]
+
     safe_close_project
 }

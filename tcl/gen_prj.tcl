@@ -73,4 +73,8 @@ if {[llength $mat_fast_pin]} {
     add_files -fileset constrs_1 -norecurse $mat_clock_xdc
     set_property USED_IN_SYNTHESIS false [get_files $mat_clock_xdc]
     set_property PROCESSING_ORDER LATE [get_files $mat_clock_xdc]
+
+    set mat_place_tcl [file normalize "${tcl_dir}/mat4x_place.tcl"]
+    add_files -fileset utils_1 -norecurse $mat_place_tcl
+    set_property STEPS.PLACE_DESIGN.TCL.PRE $mat_place_tcl [get_runs impl_1]
 }

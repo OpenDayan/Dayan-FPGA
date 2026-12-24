@@ -8,7 +8,11 @@ safe_open_bd_design $soc_bd_file
 
 set_property CONFIG.NUM_SI [expr {${dut_axi_m_num} + 1}] [get_bd_cells smartconnect_0]
 
-create_bd_cell -type module -reference ${dut_mod_name} ${dut_mod_name}_0
+set dut_reference $dut_mod_name
+if {$fpga_dfx} {
+    set dut_reference NpuDfxBoundary
+}
+create_bd_cell -type module -reference $dut_reference ${dut_mod_name}_0
 
 connect_bd_intf_net [get_bd_intf_pins ${dut_mod_name}_0/s_axi] [get_bd_intf_pins smartconnect_1/M01_AXI]
 
@@ -41,9 +45,18 @@ if {[info exists ::env(FPGA_FREQ)] || $fold_mat} {
 if {$fold_mat} {
     connect_bd_net [get_bd_pins clk_wiz_0/clk_out2] $mat_fast_pin
 }
-connect_bd_net [get_bd_pins ${dut_mod_name}_0/reset] [get_bd_pins proc_sys_reset_0/bus_struct_reset]
+set dut_reset_pin [get_bd_pins proc_sys_reset_0/bus_struct_reset]
+connect_bd_net [get_bd_pins ${dut_mod_name}_0/reset] $dut_reset_pin
 if {[info exists dut_int_name]} {
     connect_bd_net [get_bd_pins ${dut_mod_name}_0/$dut_int_name] [get_bd_pins ${pcie_dma_hier}/usr_irq_req]
+}
+
+if {$fpga_dfx} {
+    if {$dfx_transport eq "mcap"} {
+        npu_dfx_add_mcap_control ${dut_mod_name}_0 $uncore_clk_pin $dut_reset_pin
+    } else {
+        npu_dfx_add_vio ${dut_mod_name}_0 $uncore_clk_pin
+    }
 }
 
 if {$fpga_ila} {

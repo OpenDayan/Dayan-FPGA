@@ -27,6 +27,40 @@ set project_name "npu-axvu13p"
 if {$fpga_ila} {
     append project_name "-ila"
 }
+set fpga_dfx 0
+if {[info exists ::env(FPGA_DFX)]} {
+    set fpga_dfx $::env(FPGA_DFX)
+}
+if {$fpga_dfx ni {0 1}} {
+    error "FPGA_DFX must be 0 or 1"
+}
+set dfx_transport mcap
+if {[info exists ::env(DFX_TRANSPORT)]} {
+    set dfx_transport $::env(DFX_TRANSPORT)
+}
+if {$fpga_dfx} {
+    if {$dfx_transport ni {mcap jtag}} {
+        error "DFX_TRANSPORT must be mcap or jtag."
+    }
+    if {$dfx_transport eq "mcap" && $fpga_dma ne "xdma"} {
+        error "MCAP DFX requires FPGA_DMA=xdma."
+    }
+    if {$fpga_ila} {
+        error "FPGA_DFX=1 requires FPGA_ILA=0."
+    }
+    append project_name "-dfx"
+    if {$dfx_transport eq "jtag"} {
+        append project_name "-jtag"
+    }
+    set dfx_flow_dir [file normalize "${root_dir}/../dfx"]
+    if {[info exists ::env(DFX_FLOW_DIR)]} {
+        set dfx_flow_dir [file normalize [file join $root_dir $::env(DFX_FLOW_DIR)]]
+    }
+    if {![file isfile ${dfx_flow_dir}/project.tcl]} {
+        error "DFX tools missing at $dfx_flow_dir. Initialize fpga/dfx or set DFX_FLOW_DIR."
+    }
+    source ${dfx_flow_dir}/project.tcl
+}
 set project_dir "${root_dir}/${project_name}"
 
 set rpt_dir "${root_dir}/rpt"
@@ -64,7 +98,12 @@ proc configure_cluster_clocks {wizard main_mhz fold_mat} {
     }
 }
 
-source $tcl_dir/config.tcl
+if {$fpga_dfx} {
+    set dfx_config [npu_dfx_required_env CONFIG]
+    source ${tcl_dir}/configs/${dfx_config}.tcl
+} else {
+    source ${tcl_dir}/config.tcl
+}
 set dut_axi_m_num [llength $dut_axi_m_names]
 
 set top_module "soc_wrapper"

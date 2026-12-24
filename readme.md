@@ -167,3 +167,53 @@ vivado -mode batch -source fpga/axvu13p/debug/quick_check.tcl -tclargs \
 - `rpt/`：`impl.tcl` 生成的时序报告 `timing_summary.rpt` 与资源报告 `utilization.rpt`
 - `out/syn`、`out/impl`：`make syn` / `make impl` 同步出来的运行结果（runs 目录）
 - `npu-axvu13p/`：Vivado 工程目录（已加入 `.gitignore`）
+
+## 生成 Flash 镜像
+
+AXVU13P 的两颗 QSPI Flash 各为 128 MiB，配置为 SPIx8。 Vivado 的 `write_cfgmem -size` 按两颗 Flash 的总容量设置，本工程默认使用 `FLASH_SIZE_MIB=256`。 [AXVU13P 用户手册](https://docs.alinx.com/wiki/AMD-Dev-Board/Virtex-UltraScale/AXVU13P-User-Manual.html)
+
+在板卡工程目录运行以下命令。普通工程默认使用 `out/impl/soc_wrapper.bit`。已有其他整片 bitstream 时通过 `FLASH_BIT` 指定，例如 DFX shell 的 `base.bit`。
+
+```sh
+source /eda-tools/env/vivado-2024-2
+make flash
+make flash FLASH_BIT=out/dfx/base/base.bit
+```
+
+镜像从 Flash 地址 `0x0` 开始，输出到输入 bitstream 旁的 `<名称>-flash/`，包括 `<名称>_primary.mcs`、`<名称>_secondary.mcs` 及各自的 `.prm`。在 Hardware Manager 中为 SPIx8 配置存储选择这一对镜像。可用 `FLASH_OUT_DIR` 指定新的输出目录。单独检出板卡即可运行板内的镜像生成脚本。 [write_flash.tcl](tcl/write_flash.tcl)
+
+## 部分重配置
+
+本板卡默认使用 `DFX_TRANSPORT=mcap`。也可在构建 shell 时指定 `DFX_TRANSPORT=jtag`。 [JTAG 操作步骤](../dfx/readme.md#通过-jtag-切换-dut)
+
+本工程使用 Vivado 2024.2。XDMA 和 MCAP、DDR4、SmartConnect、时钟及隔离控制留在静态 shell，`ClusterWrapper` 或 `RvtsocWrapper` 位于可重配置分区。首次实现后导出锁定布线的 shell，后续按 Garnet FireSim 的做法在同一个 shell 上实现替换模块。 [Garnet FireSim](https://github.com/firesim/garnet-firesim)
+
+### 构建静态 shell
+
+按本板卡说明将 DUT 的 `filelist.f` 和 RTL 导入 `src/rtl/`。DFX 使用 Python 3 生成隔离边界，XDMA 启用 `DFX_over_PCIe`。构建时使用 `FPGA_DMA=xdma FPGA_ILA=0`。
+
+为该板卡和 DUT 选定 RP 的 Pblock。可打开同配置的普通工程，在 Vivado Device 视图查看 PCIe、DDR4、时钟和其他静态资源的分布，用 `get_clock_regions` 查看可用的时钟区域。Pblock 要给 DUT 留出 LUT、BRAM、URAM、DSP 和布线空间，并为静态逻辑留出足够的资源。启用 MAT 4× 时，Pblock 还要容纳 SLR0 内的 PartialURAM 布局约束。用本次实现的 DFX DRC、`utilization_rp.rpt` 和时序报告检验所选范围。 [AMD UG909](https://docs.amd.com/r/en-US/ug909-vivado-partial-reconfiguration)
+
+在板卡工程根目录执行下列命令。先将 `AXVU13P_RP_RANGES` 设为本板卡的实际资源范围。多个范围以空格分隔，每个范围采用 `CLOCKREGION_XnYm:CLOCKREGION_XpYq` 或 Vivado 支持的站点范围格式。
+
+```sh
+make dfx-base CONFIG=cluster-1c FPGA_DMA=xdma \
+  DFX_PBLOCK="$AXVU13P_RP_RANGES"
+```
+
+配置由 `CONFIG` 直接读取，可选 `cluster-1c`、`cluster` 和 `rvtsoc`。构建工程位于 `npu-axvu13p-dfx/`，默认输出位于 `out/dfx/base/`。用 `DFX_BASE_DIR` 保留不同 shell 的构建产物。升级到 MCAP 时构建并部署新的 `base.bit`，然后用该 shell 重新构建替换模块。
+
+| 产物 | 用途 |
+| --- | --- |
+| `base.bit` | 首次整片配置，含初始 DUT |
+| `base_rm.bit` | 在同一个 shell 上恢复初始 DUT |
+| `static_routed.dcp` | 含空 RP 的锁定静态 shell |
+| `base_routed.dcp` | 完整的初始配置，用于 `pr_verify` |
+
+### 构建和加载替换模块
+
+工具位于主仓库的 `fpga/dfx`。从主仓库执行 `git submodule update --init --recursive` 初始化。单独检出本板卡时，可传入 `DFX_FLOW_DIR=/path/to/npu-fpga-dfx` 指定工具位置。
+
+使用 `make dfx-rm` 构建替换模块，再通过 PCIe MCAP 加载该板卡静态 shell 对应的部分 bitstream。 [DFX 工具与操作步骤](../dfx/readme.md)
+
+上板验收时连续切换两个兼容模块，检查 PCIe 链路和枚举、DDR4 中的预置数据及新模块的 AXI 读写和中断。

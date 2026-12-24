@@ -19,6 +19,10 @@ if { $needs_refresh || ![string match "*Complete*" $status] } {
     if {$safe_project_opened_by_script} {
         exit 1
     }
+} elseif {$fpga_dfx} {
+    set base_dir [file normalize [file join $root_dir [npu_dfx_required_env DFX_BASE_DIR]]]
+    npu_dfx_write_base $base_dir $jobs $project_dir $dut_mod_name \
+        [file tail [file normalize $root_dir]] $dfx_transport
 } else {
     reset_run impl_1
 

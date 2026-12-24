@@ -29,6 +29,19 @@ create_project -force $project_name $project_dir -part xcvu13p-fhgb2104-2-i
 
 # RTL
 add_files -fileset sources_1 -norecurse {*}$rtl_files
+if {$fpga_dfx} {
+    set dfx_boundary [file normalize "${project_dir}/NpuDfxBoundary.v"]
+    exec python3 ${dfx_flow_dir}/boundary.py $rtl_dir $dut_mod_name \
+        [file join $project_dir dfx_interface.json] --boundary $dfx_boundary
+    add_files -fileset sources_1 -norecurse $dfx_boundary
+    if {$dfx_transport eq "mcap"} {
+        add_files -fileset sources_1 -norecurse ${dfx_flow_dir}/NpuMcapControl.v
+    }
+
+    set dfx_floorplan ${dfx_flow_dir}/floorplan.tcl
+    add_files -fileset utils_1 -norecurse $dfx_floorplan
+    set_property STEPS.OPT_DESIGN.TCL.PRE $dfx_floorplan [get_runs impl_1]
+}
 update_compile_order -fileset sources_1
 
 
@@ -38,6 +51,34 @@ update_compile_order -fileset sources_1
 
 # BD
 source ${soc_bd_tcl}
+if {$fpga_dfx && $dfx_transport eq "mcap"} {
+    # Extend the board's XDMA hierarchy before wiring the static DFX controller.
+    set bd_instance [current_bd_instance .]
+    current_bd_instance [get_bd_cells /xdma]
+    try {
+        set xdma_ip [get_bd_cells xdma_0]
+        set_property -dict {
+            CONFIG.axilite_master_en true
+            CONFIG.axilite_master_size 64
+            CONFIG.axilite_master_scale Kilobytes
+            CONFIG.mcap_enablement DFX_over_PCIe
+            CONFIG.mcap_fpga_bitstream_version 00000001
+        } $xdma_ip
+
+        set switch_pin [get_bd_pins -quiet ${xdma_ip}/mcap_design_switch]
+        if {[llength $switch_pin] != 1} {
+            set location [get_property CONFIG.pcie_blk_locn $xdma_ip]
+            error "XDMA at $location did not enable DFX_over_PCIe for [get_property PART [current_project]]."
+        }
+
+        set lite [create_bd_intf_pin -mode Master -vlnv xilinx.com:interface:aximm_rtl:1.0 M_AXI_LITE]
+        set design_switch [create_bd_pin -dir O mcap_design_switch]
+        connect_bd_intf_net $lite [get_bd_intf_pins ${xdma_ip}/M_AXI_LITE]
+        connect_bd_net $design_switch $switch_pin
+    } finally {
+        current_bd_instance $bd_instance
+    }
+}
 source ${tcl_dir}/add_dut.tcl
 
 # Generate output products from the validated BD before adding its wrapper.
